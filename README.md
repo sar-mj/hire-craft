@@ -3,8 +3,15 @@
 HireCraft compares a resume with required job-description requirements.
 
 Resume uploads support plain text and PDF files. PDF text is extracted in the
-browser. The app reports required skills, experience, and education that match
-or do not match the resume.
+browser. The app reports required skills and experience that match or do not
+match the resume.
+
+## AI suggested changes
+
+Create `.env.local` and set `AI_API_KEY` to an OpenRouter API key. Optional
+`AI_MODEL`, `AI_ENDPOINT`, `AI_APP_NAME`, and `AI_SITE_URL` overrides are
+supported. The suggestions feature proposes reviewable changes only; it does
+not rewrite or export the resume.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 

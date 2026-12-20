@@ -44,30 +44,26 @@ function requiredYears(text: string) {
 }
 
 function resumeYears(text: string) {
-  const matches = [...text.matchAll(/(\d+)\s*\+\s*(?:years?|yrs)\b|\b(\d+)\s*(?:years?|yrs)\b/gi)]
-  const values = matches.flatMap((match) => [match[1], match[2]])
+  const explicitMatches = [...text.matchAll(/(\d+)\s*\+\s*(?:years?|yrs)\b|\b(\d+)\s*(?:years?|yrs)\b/gi)]
+  const explicitValues = explicitMatches.flatMap((match) => [match[1], match[2]])
     .filter((value): value is string => Boolean(value))
     .map(Number)
-  return values.length ? Math.max(...values) : 0
-}
+  if (explicitValues.length) return Math.max(...explicitValues)
 
-function educationTerms(text: string) {
-  const normalized = text.toLowerCase()
-  const terms: Array<[string, string[]]> = [
-    ['Bachelor', ['bachelor', "bachelor's", 'b.s.', 'b.a.']],
-    ['Master', ['master', "master's", 'm.s.', 'm.a.', 'mba']],
-    ['Associate', ['associate degree', 'associates degree']],
-    ['Doctorate', ['phd', 'doctorate']],
-  ]
-  return terms
-    .filter(([, aliases]) => aliases.some((alias) => normalized.includes(alias)))
-    .map(([name]) => name)
+  const currentYear = new Date().getFullYear()
+  const years = [...text.matchAll(/\b(19\d{2}|20\d{2})\s*(?:-|–|—|to)\s*(?:(19\d{2}|20\d{2})|present|current)\b/gi)]
+    .map((match) => {
+      const start = Number(match[1])
+      const end = match[2] ? Number(match[2]) : currentYear
+      return end >= start ? end - start : 0
+    })
+    .filter((yearsValue) => yearsValue > 0)
+  return years.length ? Math.max(...years) : 0
 }
 
 export type RequirementsComparison = {
   skills: { matched: string[]; missing: string[] }
   experience: { requiredYears: number; resumeYears: number; matched: boolean; stated: boolean }
-  education: { matched: string[]; missing: string[] }
   matchPercent: number
 }
 
@@ -82,15 +78,9 @@ export function compareRequiredRequirements(resume: string, jd: string): Require
   const resumeExperience = resumeYears(resume)
   const experienceMatched = requiredExperience > 0 ? resumeExperience >= requiredExperience : false
 
-  const requiredEducation = educationTerms(requiredText)
-  const resumeEducation = educationTerms(resume)
-  const educationMatched = requiredEducation.filter((term) => resumeEducation.includes(term))
-  const educationMissing = requiredEducation.filter((term) => !resumeEducation.includes(term))
-
   const categories: number[] = []
   if (requiredSkills.length) categories.push(requiredSkills.length ? (skillMatched.length / requiredSkills.length) : 0)
   if (requiredExperience > 0) categories.push(experienceMatched ? 1 : 0)
-  if (requiredEducation.length) categories.push(requiredEducation.length ? (educationMatched.length / requiredEducation.length) : 0)
   const matchPercent = categories.length
     ? Math.round((categories.reduce((sum, value) => sum + value, 0) / categories.length) * 100)
     : 0
@@ -103,12 +93,15 @@ export function compareRequiredRequirements(resume: string, jd: string): Require
       matched: experienceMatched,
       stated: requiredExperience > 0,
     },
-    education: { matched: educationMatched, missing: educationMissing },
     matchPercent,
   }
 }
 
 export function atsScore(resume: string, jd: string) {
-  return compareRequiredRequirements(resume, jd).matchPercent
+  const requiredSkills = mentionedSkills(requiredJdText(jd))
+  if (!requiredSkills.length) return 0
+  const resumeSkills = mentionedSkills(resume)
+  const matched = requiredSkills.filter((skill) => resumeSkills.includes(skill)).length
+  return Math.round((matched / requiredSkills.length) * 100)
 }
 

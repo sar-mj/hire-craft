@@ -52,7 +52,7 @@
 .gap-analysis { border: 1px solid $border; background: $panel; margin-top: 12px; padding: 12px 14px;
   h3 { margin: 0 0 10px; font-size: 15px; }
 }
-.gap-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px;
+.gap-grid { display: grid; grid-template-columns: repeat(2,1fr); gap: 10px;
   > div { border-left: 2px solid $neon; background: $panel-2; padding: 8px 10px; }
   span { color: $muted; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
   p { margin: 4px 0 0; font-size: 12px; line-height: 1.35; }
@@ -84,6 +84,27 @@
 }
 .legend-matched { background: $neon; box-shadow: 0 0 5px $neon; }
 .legend-missing { background: $danger; }
+
+.suggestions-panel { border:1px solid $border; background:$panel; margin-top:14px; padding:14px;
+  .suggestions-heading { display:flex; justify-content:space-between; align-items:center; gap:12px;
+    span { color:$neon; font-size:11px; text-transform:uppercase; letter-spacing:.08em; }
+    h3 { margin:3px 0 0; font-size:18px; }
+  }
+  .suggest-button { border:1px solid $neon; background:$neon; color:#071007; border-radius:3px; padding:8px 12px; font-weight:700;
+    &:disabled { opacity:.5; }
+  }
+  .suggestion-error { color:#ffd5d5; background:#351719; padding:8px; margin:12px 0 0; font-size:12px; }
+  .suggestion-empty { color:$muted; font-size:12px; margin:12px 0 0; }
+  .suggestion-list { display:grid; gap:8px; margin-top:14px; }
+  .suggestion-card { border:1px solid $border; background:$panel-2; padding:10px;
+    p { font-size:13px; margin:6px 0; }
+    small { color:$muted; }
+    em { display:block; color:$danger; margin-top:6px; font-size:11px; }
+  }
+  .suggestion-meta { display:flex; justify-content:space-between; color:$muted; font-size:11px; text-transform:uppercase;
+    b { color:$neon; }
+  }
+}
 
 @media (max-width: 900px) {
   .intro { grid-template-columns: 1fr; }

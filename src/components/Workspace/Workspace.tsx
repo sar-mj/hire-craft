@@ -1,6 +1,15 @@
 import type { ChangeEvent } from 'react'
 import { ACCEPTED_RESUME_TYPES, APP_CONFIG, APP_TEXT } from '../../constants/app'
 import type { RequirementsComparison } from '../../utils/resumeAnalysis'
+
+export type ResumeSuggestion = {
+  section: string
+  type: 'rewrite' | 'emphasis' | 'gap'
+  current?: string
+  suggestion: string
+  rationale: string
+  supported: boolean
+}
 import { AtsGauge } from '../AtsGauge/AtsGauge'
 import './Workspace.scss'
 
@@ -17,9 +26,13 @@ type Props = {
   frameworkMismatch: string[]
   skillGaps: string[]
   requirements: RequirementsComparison
+  suggestions: ResumeSuggestion[]
+  isSuggesting: boolean
+  suggestionError: string
   onResumeChange: (value: string) => void
   onJdChange: (value: string) => void
   onResumeFile: (event: ChangeEvent<HTMLInputElement>) => void
+  onSuggest: () => void
 }
 
 export function Workspace(props: Props) {
@@ -69,20 +82,12 @@ export function Workspace(props: Props) {
             {props.requirements.experience.stated && (
               <div>
                 <strong>Experience</strong>
-                <p>JD requires {props.requirements.experience.requiredYears}+ years; resume shows {props.requirements.experience.resumeYears || 'no stated'} years.</p>
+                <p>JD requires {props.requirements.experience.requiredYears}+ years; resume indicates {props.requirements.experience.resumeYears || 'no stated'} years.</p>
                 <p>{props.requirements.experience.matched ? 'Match' : 'Not matched'}</p>
-              </div>
-            )}
-            {props.requirements.education.matched.length + props.requirements.education.missing.length > 0 && (
-              <div>
-                <strong>Education</strong>
-                <p><b>Matched:</b> {props.requirements.education.matched.join(', ') || 'None'}</p>
-                <p><b>Missing:</b> {props.requirements.education.missing.join(', ') || 'None'}</p>
               </div>
             )}
           </div>
           <div className="gap-grid">
-            <div><span>{APP_TEXT.roleMismatch}</span><p>{APP_TEXT.roleMismatchDescription}</p></div>
             <div>
               <span>{APP_TEXT.frameworkMismatch}</span>
               {props.frameworkMismatch.length
@@ -117,6 +122,37 @@ export function Workspace(props: Props) {
           </div>
           <small className="ats-disclaimer">{APP_TEXT.atsDisclaimer}</small>
         </div>
+      )}
+      {props.ready && (
+        <section className="suggestions-panel">
+          <div className="suggestions-heading">
+            <div>
+              <span>AI review</span>
+              <h3>Suggested resume changes</h3>
+            </div>
+            <button className="suggest-button" type="button" disabled={props.isSuggesting} onClick={props.onSuggest}>
+              {props.isSuggesting ? 'Analyzing…' : 'Suggest changes'}
+            </button>
+          </div>
+          {props.suggestionError && <p className="suggestion-error">{props.suggestionError}</p>}
+          {!props.suggestionError && props.suggestions.length === 0 && !props.isSuggesting && <p className="suggestion-empty">No suggestions returned. Check the AI provider/model configuration or try again.</p>}
+          {props.suggestions.length > 0 && (
+            <div className="suggestion-list">
+              {props.suggestions.map((item, index) => (
+                <article className="suggestion-card" key={`${item.section}-${index}`}>
+                  <div className="suggestion-meta">
+                    <span>{item.section}</span>
+                    <b>{item.type}</b>
+                  </div>
+                  {item.current && <p><b>Current:</b> {item.current}</p>}
+                  <p><b>Suggestion:</b> {item.suggestion}</p>
+                  <small>{item.rationale}</small>
+                  {!item.supported && <em>Not supported by the resume</em>}
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </section>
   )

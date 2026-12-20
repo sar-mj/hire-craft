@@ -5,7 +5,7 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { APP_CONFIG, APP_TEXT } from '../../constants/app'
 import { atsScore, compareRequiredRequirements, mentionedSkills, mismatchDetails, requiredJdText } from '../../utils/resumeAnalysis'
 import { Sidebar } from '../Sidebar/Sidebar'
-import { Workspace } from '../Workspace/Workspace'
+import { Workspace, type ResumeSuggestion } from '../Workspace/Workspace'
 import './HireCraftDashboard.scss'
 
 pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
@@ -15,6 +15,9 @@ export function HireCraftDashboard() {
   const [jd, setJd] = useState('')
   const [resumeName, setResumeName] = useState('')
   const [error, setError] = useState('')
+  const [suggestions, setSuggestions] = useState<ResumeSuggestion[]>([])
+  const [suggestionError, setSuggestionError] = useState('')
+  const [isSuggesting, setIsSuggesting] = useState(false)
 
   const ready = resume.trim().length > APP_CONFIG.resumeMinimumLength && jd.trim().length > APP_CONFIG.jdMinimumLength
   const liveAtsScore = atsScore(resume, jd)
@@ -51,6 +54,35 @@ export function HireCraftDashboard() {
     }
   }
 
+  async function suggestChanges() {
+    if (!ready) return
+    setIsSuggesting(true)
+    setSuggestionError('')
+    setSuggestions([])
+    try {
+      const response = await fetch('/api/suggestions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resume, jd }),
+      })
+      const rawPayload = await response.text()
+      let payload: { error?: string; suggestions?: ResumeSuggestion[] } = {}
+      if (rawPayload) {
+        try {
+          payload = JSON.parse(rawPayload)
+        } catch {
+          throw new Error(`AI service returned invalid JSON: ${rawPayload.slice(0, 160)}`)
+        }
+      }
+      if (!response.ok) throw new Error(payload.error || 'AI suggestions unavailable')
+      setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions : [])
+    } catch (suggestError) {
+      setSuggestionError(suggestError instanceof Error ? suggestError.message : 'AI suggestions unavailable')
+    } finally {
+      setIsSuggesting(false)
+    }
+  }
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -72,9 +104,13 @@ export function HireCraftDashboard() {
           frameworkMismatch={frameworkMismatch.jdOnly}
           skillGaps={skillGaps}
           requirements={requirements}
+          suggestions={suggestions}
+          isSuggesting={isSuggesting}
+          suggestionError={suggestionError}
           onResumeChange={setResume}
           onJdChange={setJd}
           onResumeFile={readResume}
+          onSuggest={suggestChanges}
         />
       </main>
     </div>
