@@ -14,30 +14,12 @@ type TailoringResult = {
   source: 'ai' | 'local'
 }
 
-const STOP_WORDS = new Set([
-  'about', 'above', 'after', 'also', 'and', 'are', 'as', 'at', 'be', 'been',
-  'but', 'by', 'for', 'from', 'have', 'in', 'is', 'it', 'of', 'on', 'or',
-  'our', 'the', 'their', 'this', 'to', 'will', 'with', 'you', 'your',
-])
-
-function extractKeywords(text: string) {
-  const counts = new Map<string, number>()
-  for (const raw of text.toLowerCase().match(/[a-z][a-z0-9+#.-]{2,}/g) ?? []) {
-    const word = raw.replace(/[.-]+$/g, '')
-    if (!STOP_WORDS.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1)
-  }
-  return [...counts.entries()]
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 18)
-    .map(([word]) => word)
-}
-
 function atsScore(resume: string, jd: string) {
-  const keywords = extractKeywords(jd)
-  if (!keywords.length) return 0
-  const resumeLower = resume.toLowerCase()
-  const matched = keywords.filter((keyword) => resumeLower.includes(keyword)).length
-  return Math.round((matched / keywords.length) * 100)
+  const jdSkills = mentionedSkills(jd)
+  if (!jdSkills.length) return 0
+  const resumeSkills = mentionedSkills(resume)
+  const matched = jdSkills.filter((skill) => resumeSkills.includes(skill)).length
+  return Math.round((matched / jdSkills.length) * 100)
 }
 
 const CAREER_FAMILIES = {
@@ -47,21 +29,69 @@ const CAREER_FAMILIES = {
   devops: ['devops', 'sre', 'kubernetes', 'docker', 'terraform', 'ci/cd', 'aws', 'azure', 'linux', 'jenkins'],
 }
 
-const TECHNOLOGIES = [
-  'react', 'reactjs', 'vue', 'angular', 'svelte', 'next.js', 'html', 'css', 'tailwind',
-  'node', 'node.js', 'express', 'nestjs', 'spring', 'spring boot', 'django', 'flask',
-  'fastapi', '.net', 'java', 'python', 'go', 'golang', 'postgresql', 'mysql', 'mongodb',
-  'redis', 'kubernetes', 'docker', 'terraform', 'aws', 'azure', 'gcp',
-]
+const TECH_SKILLS: Record<string, string[]> = {
+  'React': ['react', 'reactjs', 'react.js'],
+  'Vue': ['vue', 'vue.js'],
+  'Angular': ['angular'],
+  'Svelte': ['svelte'],
+  'Next.js': ['next.js', 'nextjs'],
+  'HTML': ['html'],
+  'CSS': ['css'],
+  'Tailwind CSS': ['tailwind', 'tailwindcss'],
+  'JavaScript': ['javascript'],
+  'TypeScript': ['typescript'],
+  'Node.js': ['node.js', 'nodejs', 'node'],
+  'Express': ['express', 'express.js'],
+  'NestJS': ['nestjs'],
+  'Java': ['java'],
+  'Spring': ['spring', 'spring boot'],
+  'Python': ['python'],
+  'Django': ['django'],
+  'Flask': ['flask'],
+  'FastAPI': ['fastapi'],
+  '.NET': ['.net'],
+  'Go': ['golang', 'go'],
+  'PostgreSQL': ['postgresql', 'postgres'],
+  'MySQL': ['mysql'],
+  'MongoDB': ['mongodb'],
+  'Redis': ['redis'],
+  'Docker': ['docker'],
+  'Kubernetes': ['kubernetes', 'k8s'],
+  'Terraform': ['terraform'],
+  'AWS': ['aws', 'amazon web services'],
+  'Azure': ['azure'],
+  'GCP': ['gcp', 'google cloud'],
+  'CI/CD': ['ci/cd', 'continuous integration', 'continuous deployment'],
+  'REST APIs': ['rest api', 'rest apis', 'restful api'],
+  'GraphQL': ['graphql'],
+  'Microservices': ['microservices'],
+  'Git': ['git'],
+  'Linux': ['linux'],
+  'SQL': ['sql'],
+  'Mobile Development': ['mobile', 'mobile development'],
+  'React Native': ['react native'],
+  'Flutter': ['flutter'],
+  'Android': ['android'],
+  'iOS': ['ios', 'iphone', 'ipad'],
+  'Kotlin': ['kotlin'],
+  'Swift': ['swift'],
+}
 
-function mentionedTerms(text: string, terms: string[]) {
+function containsTerm(text: string, term: string) {
+  const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(`(^|[^a-z0-9])${escaped}(?=$|[^a-z0-9])`, 'i').test(text)
+}
+
+function mentionedSkills(text: string) {
   const lower = text.toLowerCase()
-  return [...new Set(terms.filter((term) => lower.includes(term)))]
+  return Object.entries(TECH_SKILLS)
+    .filter(([, aliases]) => aliases.some((alias) => containsTerm(lower, alias)))
+    .map(([skill]) => skill)
 }
 
 function mismatchDetails(resume: string, jd: string) {
-  const resumeTech = mentionedTerms(resume, TECHNOLOGIES)
-  const jdTech = mentionedTerms(jd, TECHNOLOGIES)
+  const resumeTech = mentionedSkills(resume)
+  const jdTech = mentionedSkills(jd)
   return {
     resumeOnly: resumeTech.filter((term) => !jdTech.includes(term)),
     jdOnly: jdTech.filter((term) => !resumeTech.includes(term)),
@@ -88,10 +118,10 @@ function careerMismatch(resume: string, jd: string) {
 }
 
 function localTailor(resume: string, jd: string): TailoringResult {
-  const resumeLower = resume.toLowerCase()
-  const jdKeywords = extractKeywords(jd)
-  const matched = jdKeywords.filter((keyword) => resumeLower.includes(keyword))
-  const missing = jdKeywords.filter((keyword) => !resumeLower.includes(keyword)).slice(0, 8)
+  const resumeSkills = mentionedSkills(resume)
+  const jdSkills = mentionedSkills(jd)
+  const matched = jdSkills.filter((skill) => resumeSkills.includes(skill))
+  const missing = jdSkills.filter((skill) => !resumeSkills.includes(skill))
   const emphasis = matched.slice(0, 6)
   const tailoredResume = emphasis.length
     ? `TARGETED PROFESSIONAL SUMMARY\n${resume.trim().split(/\n\s*\n/)[0]}\n\nAlignment focus: ${emphasis.join(', ')}.\n\n${resume.trim()}`
@@ -107,6 +137,22 @@ function localTailor(resume: string, jd: string): TailoringResult {
     matchedSkills: matched,
     missingSkills: missing,
     source: 'local',
+  }
+}
+
+function normalizeAiResult(
+  value: Partial<TailoringResult>,
+  resume: string,
+  jd: string,
+): TailoringResult {
+  const resumeSkills = mentionedSkills(resume)
+  const jdSkills = mentionedSkills(jd)
+  return {
+    tailoredResume: typeof value.tailoredResume === 'string' ? value.tailoredResume : resume,
+    changes: Array.isArray(value.changes) ? value.changes.filter((item): item is string => typeof item === 'string') : [],
+    matchedSkills: jdSkills.filter((skill) => resumeSkills.includes(skill)),
+    missingSkills: jdSkills.filter((skill) => !resumeSkills.includes(skill)),
+    source: 'ai',
   }
 }
 
@@ -128,9 +174,9 @@ function App() {
   const tailoredAtsScore = result ? atsScore(result.tailoredResume, jd) : null
   const mismatch = careerMismatch(resume, jd)
   const frameworkMismatch = mismatchDetails(resume, jd)
-  const jdKeywords = extractKeywords(jd)
-  const resumeLower = resume.toLowerCase()
-  const skillGaps = jdKeywords.filter((keyword) => !resumeLower.includes(keyword)).slice(0, 12)
+  const resumeSkills = mentionedSkills(resume)
+  const jdSkills = mentionedSkills(jd)
+  const skillGaps = jdSkills.filter((skill) => !resumeSkills.includes(skill))
 
   async function readResume(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -175,7 +221,7 @@ function App() {
         body: JSON.stringify({ resume, jd }),
       })
       if (!response.ok) throw new Error('AI service unavailable')
-      setResult(await response.json())
+      setResult(normalizeAiResult(await response.json(), resume, jd))
     } catch {
       setResult(localTailor(resume, jd))
     } finally {
@@ -290,7 +336,7 @@ function App() {
                 <div>
                   <span>Skill mismatch</span>
                   {skillGaps.length
-                    ? <p>JD terms not found in resume: <b>{skillGaps.join(', ')}</b></p>
+                    ? <p>JD technical skills not found in resume: <b>{skillGaps.join(', ')}</b></p>
                     : <p>No extracted skill gap detected</p>}
                 </div>
               </div>
@@ -363,7 +409,7 @@ function App() {
               </div>
               <h4>Matched</h4>
               <div className="tags">{result.matchedSkills.map((skill) => <span key={skill}>{skill}</span>)}</div>
-              <h4>JD terms not found</h4>
+              <h4>JD technical skills not found</h4>
               <div className="tags missing">{result.missingSkills.map((skill) => <span key={skill}>{skill}</span>)}</div>
               {result.missingSkills.length > 0 && <p className="caution">Do not add these unless they are truthful and belong in your resume.</p>}
               <h4>What changed</h4>
