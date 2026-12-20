@@ -99,10 +99,26 @@ function mismatchDetails(resume: string, jd: string) {
 }
 
 function careerDirection(text: string) {
-  const lower = ` ${text.toLowerCase()} `
+  const lower = text.toLowerCase()
+  const explicitFrontend =
+    lower.includes('ui engineer') ||
+    lower.includes('front-end engineer') ||
+    lower.includes('frontend engineer') ||
+    lower.includes('ui development') ||
+    lower.includes('rich ui') ||
+    lower.includes('ui components')
+  if (explicitFrontend) {
+    return [
+      { name: 'frontend', score: 100 },
+      { name: 'backend', score: 0 },
+      { name: 'data', score: 0 },
+      { name: 'devops', score: 0 },
+    ]
+  }
+  const lowerPadded = ` ${lower} `
   const scores = Object.entries(CAREER_FAMILIES).map(([name, terms]) => ({
     name,
-    score: terms.reduce((total, term) => total + (lower.includes(` ${term} `) || lower.includes(term) ? 1 : 0), 0),
+    score: terms.reduce((total, term) => total + (lowerPadded.includes(` ${term} `) || lower.includes(term) ? 1 : 0), 0),
   }))
   return scores.sort((a, b) => b.score - a.score)
 }

@@ -26,7 +26,7 @@ function aiMiddleware() {
 
     try {
       const { resume = '', jd = '' } = await readJson(req)
-      const prompt = `You are tailoring a resume. Use only facts, experience, skills, and wording already present in the supplied resume. Do not invent qualifications or add skills. Align emphasis and phrasing to the job description. Return valid JSON only with this shape: {"tailoredResume":"...", "changes":["..."], "matchedSkills":["..."], "missingSkills":["..."]}. Job description:\n${jd}\n\nResume:\n${resume}`
+      const prompt = `You are an expert role-analysis and resume-tailoring agent. First identify the job's primary role from explicit title/role language over incidental technologies. Optional nice-to-have technologies must not determine the primary role. A UI Engineer or Frontend Engineer role requiring React/HTML/CSS is frontend/UI even if backend technologies are mentioned optionally. Compare the resume's primary role to the JD role. Use only facts, experience, skills, and wording already present in the supplied resume; never invent qualifications or add skills. Return valid JSON only with this shape: {"tailoredResume":"...", "changes":["..."], "matchedSkills":["..."], "missingSkills":["..."], "careerMismatch":{"detected":false,"resumeDirection":"","jdDirection":"","warning":""}}. Job description:\n${jd}\n\nResume:\n${resume}`
       const aiResponse = await fetch(endpoint, {
         method: 'POST',
         headers: {
