@@ -47,6 +47,27 @@ const CAREER_FAMILIES = {
   devops: ['devops', 'sre', 'kubernetes', 'docker', 'terraform', 'ci/cd', 'aws', 'azure', 'linux', 'jenkins'],
 }
 
+const TECHNOLOGIES = [
+  'react', 'reactjs', 'vue', 'angular', 'svelte', 'next.js', 'html', 'css', 'tailwind',
+  'node', 'node.js', 'express', 'nestjs', 'spring', 'spring boot', 'django', 'flask',
+  'fastapi', '.net', 'java', 'python', 'go', 'golang', 'postgresql', 'mysql', 'mongodb',
+  'redis', 'kubernetes', 'docker', 'terraform', 'aws', 'azure', 'gcp',
+]
+
+function mentionedTerms(text: string, terms: string[]) {
+  const lower = text.toLowerCase()
+  return [...new Set(terms.filter((term) => lower.includes(term)))]
+}
+
+function mismatchDetails(resume: string, jd: string) {
+  const resumeTech = mentionedTerms(resume, TECHNOLOGIES)
+  const jdTech = mentionedTerms(jd, TECHNOLOGIES)
+  return {
+    resumeOnly: resumeTech.filter((term) => !jdTech.includes(term)),
+    jdOnly: jdTech.filter((term) => !resumeTech.includes(term)),
+  }
+}
+
 function careerDirection(text: string) {
   const lower = ` ${text.toLowerCase()} `
   const scores = Object.entries(CAREER_FAMILIES).map(([name, terms]) => ({
@@ -106,6 +127,10 @@ function App() {
   const liveAtsScore = atsScore(resume, jd)
   const tailoredAtsScore = result ? atsScore(result.tailoredResume, jd) : null
   const mismatch = careerMismatch(resume, jd)
+  const frameworkMismatch = mismatchDetails(resume, jd)
+  const jdKeywords = extractKeywords(jd)
+  const resumeLower = resume.toLowerCase()
+  const skillGaps = jdKeywords.filter((keyword) => !resumeLower.includes(keyword)).slice(0, 12)
 
   async function readResume(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -247,6 +272,31 @@ function App() {
             </div>
           )}
           {ready && (
+            <section className="gap-analysis" aria-label="Mismatch analysis">
+              <h3>Mismatch analysis</h3>
+              <div className="gap-grid">
+                <div>
+                  <span>Role mismatch</span>
+                  {mismatch
+                    ? <p><b>{mismatch.resumeDirection}</b> resume vs <b>{mismatch.jdDirection}</b> role</p>
+                    : <p>No strong role-family mismatch detected</p>}
+                </div>
+                <div>
+                  <span>Framework mismatch</span>
+                  {frameworkMismatch.jdOnly.length
+                    ? <p>JD frameworks/tools not found: <b>{frameworkMismatch.jdOnly.join(', ')}</b></p>
+                    : <p>No strong framework mismatch detected</p>}
+                </div>
+                <div>
+                  <span>Skill mismatch</span>
+                  {skillGaps.length
+                    ? <p>JD terms not found in resume: <b>{skillGaps.join(', ')}</b></p>
+                    : <p>No extracted skill gap detected</p>}
+                </div>
+              </div>
+            </section>
+          )}
+          {ready && (
             <div className="ats-preview">
               <div>
                 <span>Estimated ATS match</span>
@@ -262,8 +312,8 @@ function App() {
               {isWorking ? <><i className="spinner" /> Tailoring…</> : mismatch ? 'Tailoring paused' : <><b>✦</b> Tailor resume</>}
             </button>
             {mismatch && (
-              <button className="secondary-button" type="button" onClick={() => setResult(localTailor(resume, jd))}>
-                Analyze mismatch only
+              <button className="secondary-button" type="button" onClick={() => document.querySelector('.gap-analysis')?.scrollIntoView({ behavior: 'smooth' })}>
+                View mismatch report
               </button>
             )}
           </div>
@@ -290,6 +340,17 @@ function App() {
                   <button onClick={downloadResult}>Download</button>
                 </div>
               </div>
+              <div className="tailoring-review">
+                <strong>Tailoring review</strong>
+                {result.missingSkills.length > 0 && (
+                  <div className="removed-items">
+                    {result.missingSkills.map((item) => (
+                      <span key={item}><s>{item}</s> <small>not added: missing from resume</small></span>
+                    ))}
+                  </div>
+                )}
+                {result.changes.map((change) => <p key={change}>Recommendation: {change}</p>)}
+              </div>
               <div className="resume-output">{result.tailoredResume}</div>
               <div className="result-footer">{wordCount} words · {result.source === 'ai' ? 'AI tailored' : 'Local alignment fallback'}</div>
             </article>
@@ -307,6 +368,17 @@ function App() {
               {result.missingSkills.length > 0 && <p className="caution">Do not add these unless they are truthful and belong in your resume.</p>}
               <h4>What changed</h4>
               <ul>{result.changes.map((change) => <li key={change}>{change}</li>)}</ul>
+              <h4>Tailoring guardrails</h4>
+              {result.missingSkills.length ? (
+                <div className="struck-items">
+                  {result.missingSkills.map((item) => <div key={item}><s>{item}</s><span>Not added — not found in resume</span></div>)}
+                </div>
+              ) : <p className="caution">No extracted JD terms were excluded.</p>}
+              <h4>Recommendations</h4>
+              <ul className="recommendations">
+                {result.missingSkills.slice(0, 5).map((item) => <li key={item}>Only add <b>{item}</b> if you genuinely have experience with it.</li>)}
+                {mismatch && <li>Consider roles aligned with your {mismatch.resumeDirection} experience or acquire and document relevant {mismatch.jdDirection} experience before applying.</li>}
+              </ul>
             </aside>
           </section>
         )}
