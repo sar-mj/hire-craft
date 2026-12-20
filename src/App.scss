@@ -1,0 +1,50 @@
+@use './styles/variables' as *;
+
+.app-shell {
+  min-height: 100vh;
+  background: $bg;
+  color: $text;
+  font-family: "IBM Plex Sans", sans-serif;
+}
+
+main {
+  margin-left: 220px;
+  width: calc(100% - 220px);
+  min-height: 100vh;
+  padding: 0 40px 48px;
+  background: radial-gradient(circle at 78% 0%, rgba($neon, 0.04), transparent 28%), $bg;
+  box-sizing: border-box;
+}
+
+.topbar {
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid $border;
+
+  p { margin: 0; color: $neon; text-transform: uppercase; letter-spacing: .12em; font-size: 11px; }
+  h1 { margin: 2px 0 0; font-size: 23px; }
+}
+
+.status {
+  color: $muted;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+
+  i { width: 8px; height: 8px; border-radius: 50%; background: $neon; box-shadow: 0 0 10px $neon; }
+}
+
+.eyebrow { color: $neon; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+
+@media (max-width: 900px) {
+  main { margin-left: 72px; width: calc(100% - 72px); padding-inline: 20px; }
+}
+
+@media (max-width: 650px) {
+  main { margin-left: 0; width: 100%; padding-inline: 14px; }
+  .topbar { height: 76px; }
+  .status { display: none; }
+}

@@ -1,0 +1,23 @@
+@use '../../styles/variables' as *;
+
+.ats-gauge {
+  width: 120px;
+  height: 120px;
+  position: relative;
+
+  svg { width: 120px; height: 120px; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 9; }
+
+  .ats-gauge-track { stroke: #252b25; }
+  .ats-gauge-value { stroke-linecap: round; transition: stroke-dashoffset .6s ease; filter: drop-shadow(0 0 3px currentColor); }
+  .ats-gauge-label {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    text-align: center;
+
+    strong { font-size: 27px; line-height: 1; color: $text; }
+    span { color: $muted; font-size: 11px; margin-top: 4px; }
+  }
+}
