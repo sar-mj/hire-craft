@@ -8,10 +8,14 @@ match the resume.
 
 ## AI suggested changes
 
-Create `.env.local` and set `AI_API_KEY` to an OpenRouter API key. Optional
-`AI_MODEL`, `AI_ENDPOINT`, `AI_APP_NAME`, and `AI_SITE_URL` overrides are
-supported. The suggestions feature proposes reviewable changes only; it does
-not rewrite or export the resume.
+Configure one of these providers:
+
+- OpenRouter: set `AI_API_KEY` (optional `AI_MODEL`, `AI_ENDPOINT`, `AI_APP_NAME`, `AI_SITE_URL`)
+- Hugging Face open-source models: set `HF_API_TOKEN` (optional `HF_MODEL`, `HF_ENDPOINT`)
+
+The suggestions feature proposes reviewable changes only; it does not rewrite
+or export the resume. For reliable deployed AI, add the provider token to
+Vercel environment variables.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
