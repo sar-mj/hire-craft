@@ -16,7 +16,7 @@ export default async function handler(req, res) {
 
   const endpoint = process.env.AI_ENDPOINT ?? 'https://openrouter.ai/api/v1/chat/completions'
   const model = process.env.AI_MODEL ?? 'qwen/qwen-2.5-7b-instruct'
-  const prompt = `You are tailoring a resume. Use only facts, experience, skills, and wording already present in the supplied resume. Do not invent qualifications or add skills. Align emphasis and phrasing to the job description. Return valid JSON only with this shape: {"tailoredResume":"...", "changes":["..."], "matchedSkills":["..."], "missingSkills":["..."]}. Job description:\n${jd}\n\nResume:\n${resume}`
+  const prompt = `You are assessing and tailoring a resume. Use only facts, experience, skills, and wording already present in the supplied resume. Do not invent qualifications or add skills. First assess whether the resume's career direction materially differs from the job. Return valid JSON only with this shape: {"tailoredResume":"...", "changes":["..."], "matchedSkills":["..."], "missingSkills":["..."], "careerMismatch":{"detected":false,"resumeDirection":"","jdDirection":"","warning":""}}. If a clear career-direction mismatch exists, set detected true, explain it, and tailor only truthful, closely related emphasis already present in the resume rather than converting the resume into an unrelated role. Job description:\n${jd}\n\nResume:\n${resume}`
 
   try {
     const aiResponse = await fetch(endpoint, {

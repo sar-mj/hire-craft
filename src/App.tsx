@@ -32,6 +32,40 @@ function extractKeywords(text: string) {
     .map(([word]) => word)
 }
 
+function atsScore(resume: string, jd: string) {
+  const keywords = extractKeywords(jd)
+  if (!keywords.length) return 0
+  const resumeLower = resume.toLowerCase()
+  const matched = keywords.filter((keyword) => resumeLower.includes(keyword)).length
+  return Math.round((matched / keywords.length) * 100)
+}
+
+const CAREER_FAMILIES = {
+  frontend: ['frontend', 'front-end', 'react', 'vue', 'angular', 'javascript', 'typescript', 'html', 'css', 'tailwind', 'ui'],
+  backend: ['backend', 'back-end', 'node', 'nodejs', 'python', 'java', 'go', 'golang', 'api', 'apis', 'sql', 'postgres', 'database', 'microservices', 'spring', 'django', 'fastapi'],
+  data: ['data scientist', 'machine learning', 'python', 'pandas', 'sql', 'statistics', 'tensorflow', 'pytorch', 'analytics'],
+  devops: ['devops', 'sre', 'kubernetes', 'docker', 'terraform', 'ci/cd', 'aws', 'azure', 'linux', 'jenkins'],
+}
+
+function careerDirection(text: string) {
+  const lower = ` ${text.toLowerCase()} `
+  const scores = Object.entries(CAREER_FAMILIES).map(([name, terms]) => ({
+    name,
+    score: terms.reduce((total, term) => total + (lower.includes(` ${term} `) || lower.includes(term) ? 1 : 0), 0),
+  }))
+  return scores.sort((a, b) => b.score - a.score)
+}
+
+function careerMismatch(resume: string, jd: string) {
+  const resumeDirection = careerDirection(resume)[0]
+  const jdDirection = careerDirection(jd)[0]
+  if (!resumeDirection.score || !jdDirection.score || resumeDirection.name === jdDirection.name) return null
+  return {
+    resumeDirection: resumeDirection.name,
+    jdDirection: jdDirection.name,
+  }
+}
+
 function localTailor(resume: string, jd: string): TailoringResult {
   const resumeLower = resume.toLowerCase()
   const jdKeywords = extractKeywords(jd)
@@ -69,6 +103,9 @@ function App() {
     () => (result?.tailoredResume.match(/\S+/g) ?? []).length,
     [result],
   )
+  const liveAtsScore = atsScore(resume, jd)
+  const tailoredAtsScore = result ? atsScore(result.tailoredResume, jd) : null
+  const mismatch = careerMismatch(resume, jd)
 
   async function readResume(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -202,16 +239,46 @@ function App() {
           </div>
 
           {error && <div className="error">{error}</div>}
+          {mismatch && (
+            <div className="career-warning">
+              <strong>Possible career-direction deviation</strong>
+              <p>Your resume appears focused on <b>{mismatch.resumeDirection}</b>, while the job appears to focus on <b>{mismatch.jdDirection}</b>. Tailoring will not turn an unrelated career profile into this role or add missing skills.</p>
+              <small>Review the mismatches below. Consider choosing a role aligned with your existing experience unless you genuinely have the required {mismatch.jdDirection} experience.</small>
+            </div>
+          )}
+          {ready && (
+            <div className="ats-preview">
+              <div>
+                <span>Estimated ATS match</span>
+                <strong>{liveAtsScore}%</strong>
+              </div>
+              <div className="ats-track"><i style={{ width: `${liveAtsScore}%` }} /></div>
+              <small>Keyword overlap estimate · not a proprietary ATS score</small>
+            </div>
+          )}
           <div className="action-row">
             <p><strong>No invented experience.</strong> Skills outside your resume are identified, never added.</p>
-            <button className="tailor-button" disabled={!ready || isWorking} onClick={tailorResume}>
-              {isWorking ? <><i className="spinner" /> Tailoring…</> : <><b>✦</b> Tailor resume</>}
+            <button className="tailor-button" disabled={!ready || isWorking || Boolean(mismatch)} onClick={tailorResume}>
+              {isWorking ? <><i className="spinner" /> Tailoring…</> : mismatch ? 'Tailoring paused' : <><b>✦</b> Tailor resume</>}
             </button>
+            {mismatch && (
+              <button className="secondary-button" type="button" onClick={() => setResult(localTailor(resume, jd))}>
+                Analyze mismatch only
+              </button>
+            )}
           </div>
         </section>
 
         {result && (
           <section className="result-grid">
+            <div className="ats-result">
+              <div>
+                <span>Estimated ATS match</span>
+                <strong>{tailoredAtsScore}%</strong>
+              </div>
+              <div className="ats-track"><i style={{ width: `${tailoredAtsScore ?? 0}%` }} /></div>
+              <small>{tailoredAtsScore !== null && tailoredAtsScore > liveAtsScore ? `${tailoredAtsScore - liveAtsScore} point improvement after tailoring` : 'Keyword overlap estimate · not a proprietary ATS score'}</small>
+            </div>
             <article className="result-card">
               <div className="result-heading">
                 <div>
