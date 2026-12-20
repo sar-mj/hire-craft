@@ -15,7 +15,7 @@ type TailoringResult = {
 }
 
 function atsScore(resume: string, jd: string) {
-  const jdSkills = mentionedSkills(jd)
+  const jdSkills = mentionedSkills(requiredJdText(jd))
   if (!jdSkills.length) return 0
   const resumeSkills = mentionedSkills(resume)
   const matched = jdSkills.filter((skill) => resumeSkills.includes(skill)).length
@@ -89,9 +89,25 @@ function mentionedSkills(text: string) {
     .map(([skill]) => skill)
 }
 
+function requiredJdText(jd: string) {
+  const text = jd.replace(/\r/g, '')
+  const optionalMatch =
+    /^\s*(?:nice to have|preferred|optional|bonus|perks|benefits|what we offer|compensation)\b.*$/im.exec(text)
+  const requiredEnd = optionalMatch?.index ?? text.length
+
+  const explicitRequired =
+    /(?:required skills?|minimum qualifications?|required qualifications?|what will you need\?)\s*:?/i.exec(text.slice(0, requiredEnd))
+  if (explicitRequired?.index !== undefined) {
+    const start = explicitRequired.index + explicitRequired[0].length
+    return text.slice(start, requiredEnd)
+  }
+
+  return text.slice(0, requiredEnd)
+}
+
 function mismatchDetails(resume: string, jd: string) {
   const resumeTech = mentionedSkills(resume)
-  const jdTech = mentionedSkills(jd)
+  const jdTech = mentionedSkills(requiredJdText(jd))
   return {
     resumeOnly: resumeTech.filter((term) => !jdTech.includes(term)),
     jdOnly: jdTech.filter((term) => !resumeTech.includes(term)),
@@ -135,7 +151,7 @@ function careerMismatch(resume: string, jd: string) {
 
 function localTailor(resume: string, jd: string): TailoringResult {
   const resumeSkills = mentionedSkills(resume)
-  const jdSkills = mentionedSkills(jd)
+  const jdSkills = mentionedSkills(requiredJdText(jd))
   const matched = jdSkills.filter((skill) => resumeSkills.includes(skill))
   const missing = jdSkills.filter((skill) => !resumeSkills.includes(skill))
   const emphasis = matched.slice(0, 6)
@@ -162,7 +178,7 @@ function normalizeAiResult(
   jd: string,
 ): TailoringResult {
   const resumeSkills = mentionedSkills(resume)
-  const jdSkills = mentionedSkills(jd)
+  const jdSkills = mentionedSkills(requiredJdText(jd))
   return {
     tailoredResume: typeof value.tailoredResume === 'string' ? value.tailoredResume : resume,
     changes: Array.isArray(value.changes) ? value.changes.filter((item): item is string => typeof item === 'string') : [],
@@ -170,6 +186,36 @@ function normalizeAiResult(
     missingSkills: jdSkills.filter((skill) => !resumeSkills.includes(skill)),
     source: 'ai',
   }
+}
+
+function AtsGauge({ score, label }: { score: number; label: string }) {
+  const radius = 48
+  const circumference = 2 * Math.PI * radius
+  const offset = circumference - (Math.min(100, Math.max(0, score)) / 100) * circumference
+  const color = score >= 75 ? '#22a06b' : score >= 50 ? '#f5a524' : '#d64545'
+
+  return (
+    <div className="ats-gauge">
+      <svg viewBox="0 0 120 120" role="img" aria-label={`${label}: ${score}%`}>
+        <circle className="ats-gauge-track" cx="60" cy="60" r={radius} />
+        <circle
+          className="ats-gauge-value"
+          cx="60"
+          cy="60"
+          r={radius}
+          style={{
+            stroke: color,
+            strokeDasharray: circumference,
+            strokeDashoffset: offset,
+          }}
+        />
+      </svg>
+      <div className="ats-gauge-label">
+        <strong>{score}%</strong>
+        <span>{label}</span>
+      </div>
+    </div>
+  )
 }
 
 function App() {
@@ -191,8 +237,12 @@ function App() {
   const mismatch = careerMismatch(resume, jd)
   const frameworkMismatch = mismatchDetails(resume, jd)
   const resumeSkills = mentionedSkills(resume)
-  const jdSkills = mentionedSkills(jd)
+  const jdSkills = mentionedSkills(requiredJdText(jd))
   const skillGaps = jdSkills.filter((skill) => !resumeSkills.includes(skill))
+  const matchedSkills = jdSkills.filter((skill) => resumeSkills.includes(skill))
+  const skillCoverage = jdSkills.length
+    ? Math.round((matchedSkills.length / jdSkills.length) * 100)
+    : 0
 
   async function readResume(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -352,20 +402,39 @@ function App() {
                 <div>
                   <span>Skill mismatch</span>
                   {skillGaps.length
-                    ? <p>JD technical skills not found in resume: <b>{skillGaps.join(', ')}</b></p>
-                    : <p>No extracted skill gap detected</p>}
+                    ? <p>Required JD technical skills not found in resume: <b>{skillGaps.join(', ')}</b></p>
+                    : <p>No required skill gap detected</p>}
                 </div>
               </div>
             </section>
           )}
           {ready && (
-            <div className="ats-preview">
-              <div>
-                <span>Estimated ATS match</span>
-                <strong>{liveAtsScore}%</strong>
+            <div className="ats-preview ats-dashboard">
+              <AtsGauge score={liveAtsScore} label="Estimated match" />
+              <div className="skill-chart">
+                <div className="chart-heading">
+                  <div>
+                    <span>Required technical skill coverage</span>
+                    <strong>{skillCoverage}%</strong>
+                  </div>
+                  <small>{matchedSkills.length} matched · {skillGaps.length} missing</small>
+                </div>
+                <div className="coverage-chart">
+                  <div className="coverage-bar matched" style={{ width: `${skillCoverage}%` }}>
+                    <span>Matched</span>
+                  </div>
+                  {skillCoverage < 100 && (
+                    <div className="coverage-bar missing" style={{ width: `${100 - skillCoverage}%` }}>
+                      <span>Missing</span>
+                    </div>
+                  )}
+                </div>
+                <div className="chart-legend">
+                  <span><i className="legend-matched" />Matched ({matchedSkills.length})</span>
+                  <span><i className="legend-missing" />Missing ({skillGaps.length})</span>
+                </div>
               </div>
-              <div className="ats-track"><i style={{ width: `${liveAtsScore}%` }} /></div>
-              <small>Keyword overlap estimate · not a proprietary ATS score</small>
+              <small className="ats-disclaimer">Keyword overlap estimate · not a proprietary ATS score</small>
             </div>
           )}
           <div className="action-row">
@@ -383,13 +452,16 @@ function App() {
 
         {result && (
           <section className="result-grid">
-            <div className="ats-result">
-              <div>
-                <span>Estimated ATS match</span>
-                <strong>{tailoredAtsScore}%</strong>
+            <div className="ats-result ats-dashboard result-dashboard">
+              <AtsGauge score={tailoredAtsScore ?? 0} label="Tailored match" />
+              <AtsGauge score={liveAtsScore} label="Original match" />
+              <div className="score-summary">
+                <span>Change after tailoring</span>
+                <strong className={(tailoredAtsScore ?? 0) >= liveAtsScore ? 'positive' : 'neutral'}>
+                  {(tailoredAtsScore ?? 0) >= liveAtsScore ? '+' : ''}{(tailoredAtsScore ?? 0) - liveAtsScore} pts
+                </strong>
+                <small>Keyword overlap estimate · not a proprietary ATS score</small>
               </div>
-              <div className="ats-track"><i style={{ width: `${tailoredAtsScore ?? 0}%` }} /></div>
-              <small>{tailoredAtsScore !== null && tailoredAtsScore > liveAtsScore ? `${tailoredAtsScore - liveAtsScore} point improvement after tailoring` : 'Keyword overlap estimate · not a proprietary ATS score'}</small>
             </div>
             <article className="result-card">
               <div className="result-heading">
@@ -425,7 +497,7 @@ function App() {
               </div>
               <h4>Matched</h4>
               <div className="tags">{result.matchedSkills.map((skill) => <span key={skill}>{skill}</span>)}</div>
-              <h4>JD technical skills not found</h4>
+              <h4>Required JD technical skills not found</h4>
               <div className="tags missing">{result.missingSkills.map((skill) => <span key={skill}>{skill}</span>)}</div>
               {result.missingSkills.length > 0 && <p className="caution">Do not add these unless they are truthful and belong in your resume.</p>}
               <h4>What changed</h4>
