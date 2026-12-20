@@ -1,0 +1,227 @@
+import { useMemo, useState } from 'react'
+import type { ChangeEvent } from 'react'
+import './App.css'
+
+type TailoringResult = {
+  tailoredResume: string
+  changes: string[]
+  matchedSkills: string[]
+  missingSkills: string[]
+  source: 'ai' | 'local'
+}
+
+const STOP_WORDS = new Set([
+  'about', 'above', 'after', 'also', 'and', 'are', 'as', 'at', 'be', 'been',
+  'but', 'by', 'for', 'from', 'have', 'in', 'is', 'it', 'of', 'on', 'or',
+  'our', 'the', 'their', 'this', 'to', 'will', 'with', 'you', 'your',
+])
+
+function extractKeywords(text: string) {
+  const counts = new Map<string, number>()
+  for (const raw of text.toLowerCase().match(/[a-z][a-z0-9+#.-]{2,}/g) ?? []) {
+    const word = raw.replace(/[.-]+$/g, '')
+    if (!STOP_WORDS.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, 18)
+    .map(([word]) => word)
+}
+
+function localTailor(resume: string, jd: string): TailoringResult {
+  const resumeLower = resume.toLowerCase()
+  const jdKeywords = extractKeywords(jd)
+  const matched = jdKeywords.filter((keyword) => resumeLower.includes(keyword))
+  const missing = jdKeywords.filter((keyword) => !resumeLower.includes(keyword)).slice(0, 8)
+  const emphasis = matched.slice(0, 6)
+  const tailoredResume = emphasis.length
+    ? `TARGETED PROFESSIONAL SUMMARY\n${resume.trim().split(/\n\s*\n/)[0]}\n\nAlignment focus: ${emphasis.join(', ')}.\n\n${resume.trim()}`
+    : resume.trim()
+
+  return {
+    tailoredResume,
+    changes: [
+      'Organized the existing experience around the strongest JD matches.',
+      'Added an alignment focus using only terms present in the supplied resume.',
+      'Kept the candidate’s original responsibilities and qualifications intact.',
+    ],
+    matchedSkills: matched,
+    missingSkills: missing,
+    source: 'local',
+  }
+}
+
+function App() {
+  const [resume, setResume] = useState('')
+  const [jd, setJd] = useState('')
+  const [resumeName, setResumeName] = useState('')
+  const [result, setResult] = useState<TailoringResult | null>(null)
+  const [isWorking, setIsWorking] = useState(false)
+  const [error, setError] = useState('')
+  const [copied, setCopied] = useState(false)
+
+  const ready = resume.trim().length > 20 && jd.trim().length > 20
+  const wordCount = useMemo(
+    () => (result?.tailoredResume.match(/\S+/g) ?? []).length,
+    [result],
+  )
+
+  async function readResume(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    if (!file) return
+    setResumeName(file.name)
+    if (file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt')) {
+      setResume(await file.text())
+    } else {
+      setError('For now, upload a .txt resume or paste its text below.')
+    }
+  }
+
+  async function tailorResume() {
+    if (!ready) return
+    setIsWorking(true)
+    setError('')
+    setResult(null)
+    try {
+      const response = await fetch('/api/tailor', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ resume, jd }),
+      })
+      if (!response.ok) throw new Error('AI service unavailable')
+      setResult(await response.json())
+    } catch {
+      setResult(localTailor(resume, jd))
+    } finally {
+      setIsWorking(false)
+    }
+  }
+
+  async function copyResult() {
+    if (!result) return
+    await navigator.clipboard.writeText(result.tailoredResume)
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1600)
+  }
+
+  function downloadResult() {
+    if (!result) return
+    const url = URL.createObjectURL(new Blob([result.tailoredResume], { type: 'text/plain' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'tailored-resume.txt'
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  return (
+    <div className="app-shell">
+      <aside className="sidebar">
+        <div className="brand"><span>H</span> HireCraft</div>
+        <nav>
+          <a className="active" href="#workspace">Resume workspace</a>
+          <a href="#history">History</a>
+          <a href="#settings">Settings</a>
+        </nav>
+        <div className="sidebar-note">
+          <strong>Grounded tailoring</strong>
+          <span>Uses only experience already in your resume.</span>
+        </div>
+      </aside>
+
+      <main>
+        <header className="topbar">
+          <div>
+            <p>Resume workspace</p>
+            <h1>Tailor your resume</h1>
+          </div>
+          <div className="status"><i /> AI assistant ready</div>
+        </header>
+
+        <section className="workspace" id="workspace">
+          <div className="intro">
+            <div>
+              <span className="eyebrow">Job-specific resume</span>
+              <h2>Match the role. Keep your truth.</h2>
+            </div>
+            <p>Paste both documents and HireCraft will align the language, structure, and emphasis to the job description.</p>
+          </div>
+
+          <div className="input-grid">
+            <section className="document-card">
+              <div className="card-heading">
+                <div><span>1</span><h3>Job description</h3></div>
+                <small>{jd.trim() ? `${jd.trim().split(/\s+/).length} words` : 'Required'}</small>
+              </div>
+              <textarea
+                value={jd}
+                onChange={(event) => setJd(event.target.value)}
+                placeholder={'Paste the job description here...\n\nResponsibilities, requirements, tools, and qualifications.'}
+              />
+            </section>
+
+            <section className="document-card">
+              <div className="card-heading">
+                <div><span>2</span><h3>Your resume</h3></div>
+                <label className="upload">
+                  <input type="file" accept=".txt,text/plain,.md" onChange={readResume} />
+                  Upload .txt
+                </label>
+              </div>
+              {resumeName && <div className="file-name">{resumeName}</div>}
+              <textarea
+                value={resume}
+                onChange={(event) => setResume(event.target.value)}
+                placeholder={'Paste your resume here...\n\nInclude the experience, achievements, and skills you actually have.'}
+              />
+            </section>
+          </div>
+
+          {error && <div className="error">{error}</div>}
+          <div className="action-row">
+            <p><strong>No invented experience.</strong> Skills outside your resume are identified, never added.</p>
+            <button className="tailor-button" disabled={!ready || isWorking} onClick={tailorResume}>
+              {isWorking ? <><i className="spinner" /> Tailoring…</> : <><b>✦</b> Tailor resume</>}
+            </button>
+          </div>
+        </section>
+
+        {result && (
+          <section className="result-grid">
+            <article className="result-card">
+              <div className="result-heading">
+                <div>
+                  <span className="eyebrow">Tailored result</span>
+                  <h2>Your resume</h2>
+                </div>
+                <div className="result-actions">
+                  <button onClick={copyResult}>{copied ? 'Copied!' : 'Copy'}</button>
+                  <button onClick={downloadResult}>Download</button>
+                </div>
+              </div>
+              <div className="resume-output">{result.tailoredResume}</div>
+              <div className="result-footer">{wordCount} words · {result.source === 'ai' ? 'AI tailored' : 'Local alignment fallback'}</div>
+            </article>
+
+            <aside className="analysis">
+              <h3>Alignment report</h3>
+              <div className="stat">
+                <span>{result.matchedSkills.length}</span>
+                <p>matched terms from your resume</p>
+              </div>
+              <h4>Matched</h4>
+              <div className="tags">{result.matchedSkills.map((skill) => <span key={skill}>{skill}</span>)}</div>
+              <h4>JD terms not found</h4>
+              <div className="tags missing">{result.missingSkills.map((skill) => <span key={skill}>{skill}</span>)}</div>
+              {result.missingSkills.length > 0 && <p className="caution">Do not add these unless they are truthful and belong in your resume.</p>}
+              <h4>What changed</h4>
+              <ul>{result.changes.map((change) => <li key={change}>{change}</li>)}</ul>
+            </aside>
+          </section>
+        )}
+      </main>
+    </div>
+  )
+}
+
+export default App
