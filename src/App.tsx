@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react'
 import type { ChangeEvent } from 'react'
+import * as pdfjs from 'pdfjs-dist'
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import './App.css'
+
+pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 type TailoringResult = {
   tailoredResume: string
@@ -70,10 +74,30 @@ function App() {
     const file = event.target.files?.[0]
     if (!file) return
     setResumeName(file.name)
-    if (file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt')) {
-      setResume(await file.text())
-    } else {
-      setError('For now, upload a .txt resume or paste its text below.')
+    setError('')
+    try {
+      if (file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt')) {
+        setResume(await file.text())
+      } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
+        const document = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
+        const pages = await Promise.all(
+          Array.from({ length: document.numPages }, (_, index) => document.getPage(index + 1)),
+        )
+        const pageTexts = await Promise.all(
+          pages.map(async (page) => {
+            const content = await page.getTextContent()
+            return content.items
+              .map((item) => ('str' in item ? item.str : ''))
+              .join(' ')
+          }),
+        )
+        setResume(pageTexts.join('\n\n'))
+      } else {
+        setError('Upload a .txt or .pdf resume, or paste your resume text below.')
+      }
+    } catch {
+      setResume('')
+      setError('Could not read this resume file. Try another PDF or paste the text below.')
     }
   }
 
@@ -164,8 +188,8 @@ function App() {
               <div className="card-heading">
                 <div><span>2</span><h3>Your resume</h3></div>
                 <label className="upload">
-                  <input type="file" accept=".txt,text/plain,.md" onChange={readResume} />
-                  Upload .txt
+                  <input type="file" accept=".txt,text/plain,.pdf,application/pdf" onChange={readResume} />
+                  Upload resume
                 </label>
               </div>
               {resumeName && <div className="file-name">{resumeName}</div>}

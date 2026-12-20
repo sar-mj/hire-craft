@@ -1,4 +1,29 @@
-# React + TypeScript + Vite
+# HireCraft
+
+HireCraft tailors an existing resume to a job description without adding skills
+that are not present in the resume.
+
+Resume uploads support plain text and PDF files. PDF text is extracted in the
+browser before tailoring.
+
+## Cloud AI setup (Vercel)
+
+The production API is `api/tailor.js`. It calls OpenRouter by default, so no
+local AI runtime or Ollama installation is required.
+
+Add these environment variables in Vercel:
+
+- `AI_API_KEY` — OpenRouter API key
+- `AI_MODEL` — optional; defaults to `qwen/qwen-2.5-7b-instruct`
+- `AI_ENDPOINT` — optional; defaults to OpenRouter's OpenAI-compatible endpoint
+- `AI_SITE_URL` — optional OpenRouter attribution URL
+- `AI_APP_NAME` — optional OpenRouter application name
+
+For local development, put the same variables in `.env.local` or set them in
+the shell. Vite's development middleware mirrors the production API.
+
+The selected Qwen model slug can change or become unavailable on OpenRouter;
+verify it in your OpenRouter account/model catalog before deploying.
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
