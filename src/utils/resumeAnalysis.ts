@@ -12,6 +12,43 @@ export function mentionedSkills(text: string) {
     .map(([skill]) => skill)
 }
 
+function sectionText(text: string, headings: string[]) {
+  const lower = text.toLowerCase()
+  let start = -1
+  for (const heading of headings) {
+    const index = lower.indexOf(heading)
+    if (index >= 0 && (start < 0 || index < start)) start = index
+  }
+  if (start < 0) return ''
+  const rest = text.slice(start)
+  const nextHeading = rest.slice(headings.reduce((best, heading) => Math.max(best, heading.length), 0)).search(/\n[A-Za-z][A-Za-z /&-]{2,30}\n/)
+  return nextHeading >= 0 ? rest.slice(0, nextHeading + headings.reduce((best, heading) => Math.max(best, heading.length), 0)) : rest
+}
+
+export function extractProfileSections(text: string) {
+  const normalized = text.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n')
+  const summary = sectionText(normalized, ['professional summary', 'summary', 'profile', 'objective'])
+  const experience = sectionText(normalized, ['professional experience', 'work experience', 'experience', 'employment'])
+  const skillsText = sectionText(normalized, ['technical skills', 'skills', 'core competencies', 'competencies'])
+  const detectedSkills = mentionedSkills(`${summary}\n${experience}\n${skillsText}`)
+
+  return {
+    summary: summary || normalized.slice(0, 700),
+    experience: experience || '',
+    skills: detectedSkills,
+    displayText: [
+      'PROFILE SUMMARY',
+      summary || 'Not detected',
+      '',
+      'SKILLS',
+      detectedSkills.join(', ') || 'Not detected',
+      '',
+      'EXPERIENCE',
+      experience || 'Not detected',
+    ].join('\n'),
+  }
+}
+
 export function requiredJdText(jd: string) {
   const text = jd.replace(/\r/g, '')
   const optionalMatch =

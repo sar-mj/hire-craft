@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig, loadEnv, type Connect } from 'vite'
 
 function readJson(req: Connect.IncomingMessage) {
-  return new Promise<{ resume?: string; jd?: string }>((resolve, reject) => {
+  return new Promise<{ resume?: unknown; jd?: string }>((resolve, reject) => {
     let body = ''
     req.on('data', (chunk) => { body += chunk })
     req.on('end', () => {
@@ -17,7 +17,7 @@ function suggestionsMiddleware(env: Record<string, string>) {
     const apiKey = env.AI_API_KEY || env.OPENROUTER_API_KEY || process.env.AI_API_KEY || process.env.OPENROUTER_API_KEY
     try {
       const { resume = '', jd = '' } = await readJson(req)
-      const prompt = `You review a resume against a job description and suggest changes. Do not rewrite the full resume or invent experience. Use only facts and skills already supported by the resume. Suggested changes may clarify wording, improve emphasis, reorder existing content, or identify missing JD requirements that should not be added unless the candidate genuinely has them. Return valid JSON only with this shape: {"suggestions":[{"section":"","type":"rewrite|emphasis|gap","current":"","suggestion":"","rationale":"","supported":true}]}.\nJob description:\n${jd}\n\nResume:\n${resume}`
+      const prompt = `You review a resume against a job description and suggest changes. Work only from these resume sections: summary, experience, and skills. Do not invent experience or skills. First provide a concise AI profile summary of the candidate. Suggested changes may clarify wording, improve emphasis, reorder existing content, or identify missing JD requirements that should not be added unless the candidate genuinely has them. Return valid JSON only with this shape: {"profileSummary":"","suggestions":[{"section":"","type":"rewrite|emphasis|gap","current":"","suggestion":"","rationale":"","supported":true}]}.\nJob description:\n${jd}\n\nResume profile:\n${typeof resume === 'string' ? resume : JSON.stringify(resume)}`
       const endpoint = env.AI_ENDPOINT || process.env.AI_ENDPOINT || 'https://openrouter.ai/api/v1/chat/completions'
       const model = env.AI_MODEL || process.env.AI_MODEL || 'qwen/qwen-2.5-7b-instruct'
       let content = ''
@@ -31,7 +31,7 @@ function suggestionsMiddleware(env: Record<string, string>) {
         const payload = await aiResponse.json() as { choices?: Array<{ message?: { content?: string } }> }
         content = payload.choices?.[0]?.message?.content ?? '{}'
       } else {
-        const publicResponse = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai-fast`)
+        const publicResponse = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`)
         if (!publicResponse.ok) throw new Error(`Public AI provider returned ${publicResponse.status}`)
         content = await publicResponse.text()
       }

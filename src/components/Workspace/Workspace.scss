@@ -95,6 +95,10 @@
   }
   .suggestion-error { color:#ffd5d5; background:#351719; padding:8px; margin:12px 0 0; font-size:12px; }
   .suggestion-empty { color:$muted; font-size:12px; margin:12px 0 0; }
+  .profile-summary { margin-top:12px; border-left:2px solid $neon; background:$panel-2; padding:10px;
+    strong { color:$neon; }
+    p { margin:5px 0 0; color:$text; line-height:1.45; }
+  }
   .suggestion-list { display:grid; gap:8px; margin-top:14px; }
   .suggestion-card { border:1px solid $border; background:$panel-2; padding:10px;
     p { font-size:13px; margin:6px 0; }

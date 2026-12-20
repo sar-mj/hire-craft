@@ -27,6 +27,7 @@ type Props = {
   skillGaps: string[]
   requirements: RequirementsComparison
   suggestions: ResumeSuggestion[]
+  profileSummary: string
   isSuggesting: boolean
   suggestionError: string
   onResumeChange: (value: string) => void
@@ -135,6 +136,12 @@ export function Workspace(props: Props) {
             </button>
           </div>
           {props.suggestionError && <p className="suggestion-error">{props.suggestionError}</p>}
+          {props.profileSummary && (
+            <div className="profile-summary">
+              <strong>AI profile summary</strong>
+              <p>{props.profileSummary}</p>
+            </div>
+          )}
           {!props.suggestionError && props.suggestions.length === 0 && !props.isSuggesting && <p className="suggestion-empty">No suggestions returned. Check the AI provider/model configuration or try again.</p>}
           {props.suggestions.length > 0 && (
             <div className="suggestion-list">

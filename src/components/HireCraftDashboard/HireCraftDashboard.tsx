@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react'
 import * as pdfjs from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { APP_CONFIG, APP_TEXT } from '../../constants/app'
-import { atsScore, compareRequiredRequirements, mentionedSkills, mismatchDetails, requiredJdText } from '../../utils/resumeAnalysis'
+import { atsScore, compareRequiredRequirements, extractProfileSections, mentionedSkills, mismatchDetails, requiredJdText } from '../../utils/resumeAnalysis'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { Workspace, type ResumeSuggestion } from '../Workspace/Workspace'
 import './HireCraftDashboard.scss'
@@ -12,22 +12,35 @@ pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
 
 export function HireCraftDashboard() {
   const [resume, setResume] = useState('')
+  const [fullResume, setFullResume] = useState('')
   const [jd, setJd] = useState('')
   const [resumeName, setResumeName] = useState('')
   const [error, setError] = useState('')
   const [suggestions, setSuggestions] = useState<ResumeSuggestion[]>([])
+  const [profileSummary, setProfileSummary] = useState('')
   const [suggestionError, setSuggestionError] = useState('')
   const [isSuggesting, setIsSuggesting] = useState(false)
 
-  const ready = resume.trim().length > APP_CONFIG.resumeMinimumLength && jd.trim().length > APP_CONFIG.jdMinimumLength
-  const liveAtsScore = atsScore(resume, jd)
-  const frameworkMismatch = mismatchDetails(resume, jd)
-  const resumeSkills = mentionedSkills(resume)
+  const analysisResume = fullResume || resume
+  const ready = analysisResume.trim().length > APP_CONFIG.resumeMinimumLength && jd.trim().length > APP_CONFIG.jdMinimumLength
+  const liveAtsScore = atsScore(analysisResume, jd)
+  const frameworkMismatch = mismatchDetails(analysisResume, jd)
+  const resumeSkills = mentionedSkills(analysisResume)
   const jdSkills = mentionedSkills(requiredJdText(jd))
   const skillGaps = jdSkills.filter((skill) => !resumeSkills.includes(skill))
   const matchedSkills = jdSkills.filter((skill) => resumeSkills.includes(skill))
   const skillCoverage = jdSkills.length ? Math.round((matchedSkills.length / jdSkills.length) * 100) : 0
-  const requirements = compareRequiredRequirements(resume, jd)
+  const requirements = compareRequiredRequirements(analysisResume, jd)
+
+  function setParsedResume(text: string) {
+    setFullResume(text)
+    setResume(extractProfileSections(text).displayText)
+  }
+
+  function setManualResume(text: string) {
+    setFullResume(text)
+    setResume(text)
+  }
 
   async function readResume(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
@@ -36,7 +49,7 @@ export function HireCraftDashboard() {
     setError('')
     try {
       if (file.type === 'text/plain' || file.name.toLowerCase().endsWith('.txt')) {
-        setResume(await file.text())
+        setParsedResume(await file.text())
       } else if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
         const document = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
         const pages = await Promise.all(Array.from({ length: document.numPages }, (_, index) => document.getPage(index + 1)))
@@ -44,12 +57,13 @@ export function HireCraftDashboard() {
           const content = await page.getTextContent()
           return content.items.map((item) => ('str' in item ? item.str : '')).join(' ')
         }))
-        setResume(pageTexts.join('\n\n'))
+        setParsedResume(pageTexts.join('\n\n'))
       } else {
         setError(APP_TEXT.uploadError)
       }
     } catch {
       setResume('')
+      setFullResume('')
       setError(APP_TEXT.readError)
     }
   }
@@ -59,14 +73,18 @@ export function HireCraftDashboard() {
     setIsSuggesting(true)
     setSuggestionError('')
     setSuggestions([])
+    setProfileSummary('')
     try {
       const response = await fetch('/api/suggestions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ resume, jd }),
+        body: JSON.stringify({
+          resume: extractProfileSections(analysisResume),
+          jd,
+        }),
       })
       const rawPayload = await response.text()
-      let payload: { error?: string; suggestions?: ResumeSuggestion[] } = {}
+      let payload: { error?: string; suggestions?: ResumeSuggestion[]; profileSummary?: string } = {}
       if (rawPayload) {
         try {
           payload = JSON.parse(rawPayload)
@@ -76,6 +94,7 @@ export function HireCraftDashboard() {
       }
       if (!response.ok) throw new Error(payload.error || 'AI suggestions unavailable')
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions : [])
+      setProfileSummary(payload.profileSummary || '')
     } catch (suggestError) {
       setSuggestionError(suggestError instanceof Error ? suggestError.message : 'AI suggestions unavailable')
     } finally {
@@ -105,9 +124,10 @@ export function HireCraftDashboard() {
           skillGaps={skillGaps}
           requirements={requirements}
           suggestions={suggestions}
+          profileSummary={profileSummary}
           isSuggesting={isSuggesting}
           suggestionError={suggestionError}
-          onResumeChange={setResume}
+          onResumeChange={setManualResume}
           onJdChange={setJd}
           onResumeFile={readResume}
           onSuggest={suggestChanges}

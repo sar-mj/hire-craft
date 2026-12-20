@@ -13,7 +13,7 @@ export default async function handler(req, res) {
 
   const endpoint = process.env.AI_ENDPOINT ?? 'https://openrouter.ai/api/v1/chat/completions'
   const model = process.env.AI_MODEL ?? 'qwen/qwen-2.5-7b-instruct'
-  const prompt = `You review a resume against a job description and suggest changes. Do not rewrite the full resume or invent experience. Use only facts and skills already supported by the resume. Suggested changes may clarify wording, improve emphasis, reorder existing content, or identify missing JD requirements that should not be added unless the candidate genuinely has them. Return valid JSON only with this shape: {"suggestions":[{"section":"","type":"rewrite|emphasis|gap","current":"","suggestion":"","rationale":"","supported":true}]}.\nJob description:\n${jd}\n\nResume:\n${resume}`
+  const prompt = `You review a resume against a job description and suggest changes. Work only from these resume sections: summary, experience, and skills. Do not invent experience or skills. First provide a concise AI profile summary of the candidate. Suggested changes may clarify wording, improve emphasis, reorder existing content, or identify missing JD requirements that should not be added unless the candidate genuinely has them. Return valid JSON only with this shape: {"profileSummary":"","suggestions":[{"section":"","type":"rewrite|emphasis|gap","current":"","suggestion":"","rationale":"","supported":true}]}.\nJob description:\n${jd}\n\nResume profile:\n${typeof resume === 'string' ? resume : JSON.stringify(resume)}`
 
   try {
     let content = ''
@@ -39,7 +39,7 @@ export default async function handler(req, res) {
       const payload = await aiResponse.json()
       content = payload.choices?.[0]?.message?.content ?? '{}'
     } else {
-      const publicResponse = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai-fast`)
+      const publicResponse = await fetch(`https://text.pollinations.ai/${encodeURIComponent(prompt)}`)
       if (!publicResponse.ok) {
         return res.status(502).json({ error: `Public AI provider returned ${publicResponse.status}` })
       }
