@@ -4,6 +4,7 @@ import * as pdfjs from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { APP_CONFIG, APP_TEXT } from '../../constants/app'
 import { atsScore, compareRequiredRequirements, extractProfileSections, mentionedSkills, mismatchDetails, requiredJdText } from '../../utils/resumeAnalysis'
+import { createBrowserAi, parseBrowserAiJson } from '../../utils/browserAi'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { Workspace, type ResumeSuggestion } from '../Workspace/Workspace'
 import './HireCraftDashboard.scss'
@@ -20,6 +21,7 @@ export function HireCraftDashboard() {
   const [profileSummary, setProfileSummary] = useState('')
   const [suggestionError, setSuggestionError] = useState('')
   const [isSuggesting, setIsSuggesting] = useState(false)
+  const [modelStatus, setModelStatus] = useState('')
 
   const analysisResume = fullResume || resume
   const ready = analysisResume.trim().length > APP_CONFIG.resumeMinimumLength && jd.trim().length > APP_CONFIG.jdMinimumLength
@@ -75,30 +77,36 @@ export function HireCraftDashboard() {
     setSuggestions([])
     setProfileSummary('')
     try {
-      const response = await fetch('/api/suggestions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          resume: extractProfileSections(analysisResume),
-          jd,
-        }),
+      const profile = extractProfileSections(analysisResume)
+      const prompt = `Work only from the resume summary, experience, and skills below. Do not invent experience or skills. Provide a concise profileSummary and reviewable suggestions for the JD. Return valid JSON only.
+Schema: {"profileSummary":"","suggestions":[{"section":"","type":"rewrite|emphasis|gap","current":"","suggestion":"","rationale":"","supported":true}]}
+
+Job description:
+${jd.slice(0, 8000)}
+
+Resume summary:
+${profile.summary.slice(0, 4000)}
+
+Resume experience:
+${profile.experience.slice(0, 8000)}
+
+Resume skills:
+${profile.skills.join(', ')}`
+      const engine = await createBrowserAi(setModelStatus)
+      setModelStatus('Generating suggestions...')
+      const reply = await engine.chat.completions.create({
+        messages: [{ role: 'user', content: prompt }],
+        temperature: 0.2,
+        max_tokens: 1200,
       })
-      const rawPayload = await response.text()
-      let payload: { error?: string; suggestions?: ResumeSuggestion[]; profileSummary?: string } = {}
-      if (rawPayload) {
-        try {
-          payload = JSON.parse(rawPayload)
-        } catch {
-          throw new Error(`AI service returned invalid JSON: ${rawPayload.slice(0, 160)}`)
-        }
-      }
-      if (!response.ok) throw new Error(payload.error || 'AI suggestions unavailable')
+      const payload = parseBrowserAiJson(reply.choices[0]?.message?.content ?? '')
       setSuggestions(Array.isArray(payload.suggestions) ? payload.suggestions : [])
       setProfileSummary(payload.profileSummary || '')
     } catch (suggestError) {
       setSuggestionError(suggestError instanceof Error ? suggestError.message : 'AI suggestions unavailable')
     } finally {
       setIsSuggesting(false)
+      setModelStatus('')
     }
   }
 
@@ -125,6 +133,7 @@ export function HireCraftDashboard() {
           requirements={requirements}
           suggestions={suggestions}
           profileSummary={profileSummary}
+          modelStatus={modelStatus}
           isSuggesting={isSuggesting}
           suggestionError={suggestionError}
           onResumeChange={setManualResume}

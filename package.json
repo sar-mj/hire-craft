@@ -10,6 +10,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@mlc-ai/web-llm": "^0.2.89",
     "bootstrap": "^5.3.9",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",

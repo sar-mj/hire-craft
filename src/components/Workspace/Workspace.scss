@@ -94,6 +94,7 @@
     &:disabled { opacity:.5; }
   }
   .suggestion-error { color:#ffd5d5; background:#351719; padding:8px; margin:12px 0 0; font-size:12px; }
+  .suggestion-status { color:$neon; font-size:12px; margin:12px 0 0; }
   .suggestion-empty { color:$muted; font-size:12px; margin:12px 0 0; }
   .profile-summary { margin-top:12px; border-left:2px solid $neon; background:$panel-2; padding:10px;
     strong { color:$neon; }

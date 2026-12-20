@@ -28,6 +28,7 @@ type Props = {
   requirements: RequirementsComparison
   suggestions: ResumeSuggestion[]
   profileSummary: string
+  modelStatus: string
   isSuggesting: boolean
   suggestionError: string
   onResumeChange: (value: string) => void
@@ -135,6 +136,7 @@ export function Workspace(props: Props) {
               {props.isSuggesting ? 'Analyzing…' : 'Suggest changes'}
             </button>
           </div>
+          {props.modelStatus && <p className="suggestion-status">{props.modelStatus}</p>}
           {props.suggestionError && <p className="suggestion-error">{props.suggestionError}</p>}
           {props.profileSummary && (
             <div className="profile-summary">
