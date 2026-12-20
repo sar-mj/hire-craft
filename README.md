@@ -8,10 +8,8 @@ match the resume.
 
 ## AI suggested changes
 
-Configure one of these providers:
-
-- OpenRouter: set `AI_API_KEY` (optional `AI_MODEL`, `AI_ENDPOINT`, `AI_APP_NAME`, `AI_SITE_URL`)
-- Hugging Face open-source models: set `HF_API_TOKEN` (optional `HF_MODEL`, `HF_ENDPOINT`)
+For fast hosted open-source inference, set `GROQ_API_KEY` in Vercel environment
+variables. Optional `GROQ_MODEL` defaults to `openai/gpt-oss-20b`.
 
 The suggestions feature proposes reviewable changes only; it does not rewrite
 or export the resume. For reliable deployed AI, add the provider token to
