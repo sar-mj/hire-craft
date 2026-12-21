@@ -1,15 +1,19 @@
 @use '../../styles/variables' as *;
 
 .ats-gauge {
-  width: 120px;
-  height: 120px;
+  width: 132px;
+  height: 132px;
   position: relative;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:radial-gradient(circle, rgba($violet,.12), transparent 62%);
 
-  svg { width: 120px; height: 120px; transform: rotate(-90deg); }
-  circle { fill: none; stroke-width: 9; }
+  svg { width: 132px; height: 132px; transform: rotate(-90deg); }
+  circle { fill: none; stroke-width: 8; }
 
-  .ats-gauge-track { stroke: #252b25; }
-  .ats-gauge-value { stroke-linecap: round; transition: stroke-dashoffset .6s ease; filter: drop-shadow(0 0 3px currentColor); }
+  .ats-gauge-track { stroke: #292e40; }
+  .ats-gauge-value { stroke-linecap: round; transition: stroke-dashoffset .6s ease; filter: drop-shadow(0 0 5px currentColor); }
   .ats-gauge-label {
     position: absolute;
     inset: 0;
@@ -17,7 +21,7 @@
     place-content: center;
     text-align: center;
 
-    strong { font-size: 27px; line-height: 1; color: $text; }
-    span { color: $muted; font-size: 11px; margin-top: 4px; }
+    strong { font-size: 36px; line-height: 1; color: $text; }
+    span { color: $muted; font-size: 10px; margin-top: 5px; max-width:80px; line-height:1.2; }
   }
 }

@@ -1,8 +1,8 @@
-$hirecraft-bg: #070907;
+$hirecraft-bg: #090b12;
 
 :root {
   font-family: "IBM Plex Sans", sans-serif;
-  color: #f3f7f3;
+  color: #f7f7fb;
   background: $hirecraft-bg;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -21,8 +21,11 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: $hirecraft-bg;
-  color: #f3f7f3;
+  background:
+    radial-gradient(circle at 85% 0%, rgba(139, 124, 246, .12), transparent 28rem),
+    radial-gradient(circle at 20% 100%, rgba(96, 165, 250, .08), transparent 32rem),
+    $hirecraft-bg;
+  color: #f7f7fb;
 }
 
 button,
@@ -45,8 +48,8 @@ h3 {
 }
 
 ::selection {
-  background: #65ff69;
-  color: #071007;
+  background: #73e6b1;
+  color: #07140f;
 }
 
 ::-webkit-scrollbar {
@@ -58,10 +61,10 @@ h3 {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #293029;
+  background: #2a3045;
   border: 2px solid $hirecraft-bg;
 
   &:hover {
-    background: #65ff69;
+    background: #73e6b1;
   }
 }

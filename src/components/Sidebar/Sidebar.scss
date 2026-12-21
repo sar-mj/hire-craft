@@ -4,11 +4,12 @@
   position: fixed;
   inset: 0 auto 0 0;
   width: 220px;
-  background: #0b0d0b;
+  background: rgba(13, 16, 27, .94);
   border-right: 1px solid $border;
   padding: 28px 18px;
   display: flex;
   flex-direction: column;
+  backdrop-filter: blur(18px);
 }
 
 .brand {
@@ -24,10 +25,10 @@
     height: 32px;
     display: grid;
     place-items: center;
-    color: #071007;
+    color: #07140f;
     background: $neon;
-    border-radius: 4px;
-    box-shadow: 0 0 18px rgba($neon, .27);
+    border-radius: 10px;
+    box-shadow: 0 8px 24px rgba($neon, .24);
   }
 }
 
@@ -40,15 +41,18 @@
     color: $muted;
     text-decoration: none;
     padding: 9px 10px;
-    border-radius: 4px;
+    border-radius: 8px;
     font-size: 14px;
+    transition: .2s ease;
 
     &.active {
       color: $neon;
-      background: rgba($neon, .07);
+      background: linear-gradient(90deg, rgba($neon, .16), rgba($violet, .08));
       font-weight: 700;
       box-shadow: inset 2px 0 $neon;
     }
+
+    &:hover { color: $text; background: rgba(255,255,255,.04); }
   }
 }
 

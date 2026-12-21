@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react'
 import * as pdfjs from 'pdfjs-dist'
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { APP_CONFIG, APP_TEXT } from '../../constants/app'
-import { atsScore, compareRequiredRequirements, extractProfileSections, mentionedSkills, mismatchDetails, requiredJdText } from '../../utils/resumeAnalysis'
+import { atsScore, compareRequiredRequirements, extractProfileSections, mentionedSkills, requiredJdText } from '../../utils/resumeAnalysis'
 import { Sidebar } from '../Sidebar/Sidebar'
 import { Workspace, type ResumeSuggestion } from '../Workspace/Workspace'
 import './HireCraftDashboard.scss'
@@ -25,7 +25,6 @@ export function HireCraftDashboard() {
   const analysisResume = fullResume || resume
   const ready = analysisResume.trim().length > APP_CONFIG.resumeMinimumLength && jd.trim().length > APP_CONFIG.jdMinimumLength
   const liveAtsScore = atsScore(analysisResume, jd)
-  const frameworkMismatch = mismatchDetails(analysisResume, jd)
   const resumeSkills = mentionedSkills(analysisResume)
   const jdSkills = mentionedSkills(requiredJdText(jd))
   const skillGaps = jdSkills.filter((skill) => !resumeSkills.includes(skill))
@@ -125,8 +124,6 @@ export function HireCraftDashboard() {
           skillCoverage={skillCoverage}
           matchedSkillCount={matchedSkills.length}
           missingSkillCount={skillGaps.length}
-          frameworkMismatch={frameworkMismatch.jdOnly}
-          skillGaps={skillGaps}
           requirements={requirements}
           suggestions={suggestions}
           profileSummary={profileSummary}
